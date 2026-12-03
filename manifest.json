@@ -1,0 +1,15 @@
+{
+  "name": "Family Pantry & Grocery Sync",
+  "short_name": "GrocerySync",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#0056b3",
+  "icons": [
+    {
+      "src": "https://flaticon.com",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
