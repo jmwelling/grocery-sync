@@ -2,24 +2,21 @@ export default async function handler(req, res) {
   const { action, code } = req.query;
   const CLIENT_ID = (process.env.KROGER_CLIENT_ID || '').trim();
   const CLIENT_SECRET = (process.env.KROGER_CLIENT_SECRET || '').trim();
-  const REDIRECT_URI = (process.env.KROGER_REDIRECT_URI || '').trim();
+  const REDIRECT_URI = (process.env.KROGER_REDIRECT_URI || '').trim().replace(/\/+$/, '');
   const STORE_ID = (process.env.KROGER_STORE_ID || '01400376').trim();
 
   if (!CLIENT_ID || !CLIENT_SECRET || !REDIRECT_URI) {
-    return res.status(500).send(
-      `Missing Vercel Environment Variables: ` +
-      `CLIENT_ID=${CLIENT_ID ? 'OK' : 'MISSING'}, ` +
-      `CLIENT_SECRET=${CLIENT_SECRET ? 'OK' : 'MISSING'}, ` +
-      `REDIRECT_URI=${REDIRECT_URI ? 'OK' : 'MISSING'}`
-    );
+    return res.status(500).json({
+      error: `Missing Vercel Environment Variables: CLIENT_ID=${CLIENT_ID ? 'OK' : 'MISSING'}, CLIENT_SECRET=${CLIENT_SECRET ? 'OK' : 'MISSING'}, REDIRECT_URI=${REDIRECT_URI ? 'OK' : 'MISSING'}`
+    });
   }
 
   const authHeader = 'Basic ' + Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
 
-   // 1. Return Kroger Login URL directly to browser
+  // 1. Return Kroger Login URL directly to browser
   if (action === 'login') {
     const scope = encodeURIComponent('product.compact cart.basic:write');
-    const url = `https://kroger.com{scope}&response_type=code&client_id=${encodeURIComponent(CLIENT_ID)}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
+    const url = 'https://kroger.com' + scope + '&response_type=code&client_id=' + encodeURIComponent(CLIENT_ID) + '&redirect_uri=' + encodeURIComponent(REDIRECT_URI);
     return res.status(200).json({ url });
   }
 
@@ -33,7 +30,7 @@ export default async function handler(req, res) {
     const tokenData = await tokenRes.json();
     if (!tokenData.access_token) return res.status(400).json(tokenData);
 
-    return res.redirect(302, `/#kroger_token=${tokenData.access_token}`);
+    return res.redirect(302, '/#kroger_token=' + tokenData.access_token);
   }
 
   // 3. Search UPCs and Push Items to Kroger Cart
@@ -45,8 +42,8 @@ export default async function handler(req, res) {
       let upc = item.kroger_upc;
       if (!upc) {
         const searchRes = await fetch(
-          `https://kroger.com{encodeURIComponent(item.item_name)}&filter.locationId=${STORE_ID}&filter.limit=1`,
-          { headers: { Authorization: `Bearer ${token}` } }
+          'https://kroger.com' + encodeURIComponent(item.item_name) + '&filter.locationId=' + STORE_ID + '&filter.limit=1',
+          { headers: { Authorization: 'Bearer ' + token } }
         );
         const searchData = await searchRes.json();
         upc = searchData.data?.[0]?.upc;
@@ -58,7 +55,7 @@ export default async function handler(req, res) {
 
     const cartRes = await fetch('https://kroger.com', {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ items: cartItems })
     });
 
