@@ -58,6 +58,16 @@
     </div>
     <div id="recipes-container">Loading recipes...</div>
   </div>
+  
+  <div id="picker-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.5); z-index:100; align-items:flex-end; justify-content:center;">
+    <div style="background:white; width:100%; max-width:600px; max-height:80vh; border-radius:16px 16px 0 0; padding:16px; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Pick Exact Kroger Product</strong>
+        <button class="secondary" style="width:auto; padding:6px 12px; margin:0;" onclick="document.getElementById('picker-modal').style.display='none'">Close</button>
+      </div>
+      <div id="picker-results" style="margin-top:12px;">Searching Kroger...</div>
+    </div>
+  </div>
 
   <nav>
     <button class="active" onclick="switchTab('shop', 'Shopping List', this)">Shop</button>
@@ -100,12 +110,14 @@
       const shopEl = document.getElementById('shopping-list-container');
       shopEl.innerHTML = shoppingList.length ? shoppingList.map(item => `
         <div class="list-item ${item.is_checked ? 'checked' : ''}">
-          <div style="display:flex; align-items:center;">
+          <div style="display:flex; align-items:center; flex:1;">
             <input type="checkbox" ${item.is_checked ? 'checked' : ''} onchange="toggleItem(${item.id}, this.checked)" />
-            <span><strong>${item.quantity}x</strong> ${item.item_name}</span>
+            <span><strong>${item.quantity}x</strong> ${item.item_name} ${item.kroger_upc ? '✅' : ''}</span>
           </div>
+          <button class="secondary" style="width:auto; padding:4px 10px; margin:0; font-size:0.85rem;" onclick="pickProduct(${item.id}, '${item.item_name.replace(/'/g, "\\'")}')">Pick</button>
         </div>
       `).join('') : '<p style="color:#777; text-align:center;">Your list is empty.</p>';
+
 
       // Render Weekly Plan
       const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -183,6 +195,37 @@
 
     async function clearChecked() {
       await db.from('shopping_list').delete().eq('is_checked', true);
+    }
+    async function pickProduct(id, term) {
+      const modal = document.getElementById('picker-modal');
+      const resultsEl = document.getElementById('picker-results');
+      modal.style.display = 'flex';
+      resultsEl.innerHTML = 'Searching Kroger...';
+
+      const res = await fetch('/api/kroger?action=search&term=' + encodeURIComponent(term));
+      const data = await res.json();
+      if (!data.results || !data.results.length) {
+        resultsEl.innerHTML = 'No products found.';
+        return;
+      }
+
+      window._krogerChoices = data.results;
+      resultsEl.innerHTML = data.results.map((p, i) => `
+        <div onclick="savePickedProduct(${id}, ${i})" style="display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1px solid #eee; cursor:pointer;">
+          <img src="${p.image}" style="width:48px; height:48px; object-fit:contain;" />
+          <div>
+            <div style="font-weight:600;">${p.description}</div>
+            <div style="font-size:0.85rem; color:#666;">${p.size} ${p.price ? '($' + p.price.toFixed(2) + ')' : ''}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function savePickedProduct(id, idx) {
+      const p = window._krogerChoices[idx];
+      await db.from('shopping_list').update({ item_name: p.description, kroger_upc: p.upc }).eq('id', id);
+      document.getElementById('picker-modal').style.display = 'none';
+      loadAllData();
     }
 
     async function exportToKroger() {
