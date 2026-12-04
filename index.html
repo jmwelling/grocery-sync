@@ -185,12 +185,19 @@
       await db.from('shopping_list').delete().eq('is_checked', true);
     }
 
-    function exportToKroger() {
+    async function exportToKroger() {
       const unchecked = shoppingList.filter(i => !i.is_checked);
       if (!unchecked.length) return alert('No unchecked items to export!');
       localStorage.setItem('pending_kroger_items', JSON.stringify(unchecked));
-      window.location.href = '/api/kroger?action=login';
+      const res = await fetch('/api/kroger?action=login');
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        alert('Could not get Kroger login link.');
+      }
     }
+
 
     // Real-time listener for instant sync across both phones
     db.channel('any').on('postgres_changes', { event: '*', schema: 'public' }, loadAllData).subscribe();
