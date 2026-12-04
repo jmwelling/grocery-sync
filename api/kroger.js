@@ -11,13 +11,16 @@ export default async function handler(req, res) {
     });
   }
 
-  const authHeader = 'Basic ' + Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
+  const authHeader = 'Basic ' + Buffer.from(CLIENT_ID + ':' + CLIENT_SECRET).toString('base64');
 
-  // 1. Return Kroger Login URL directly to browser
+  // 1. Build Kroger Login URL safely using URLSearchParams
   if (action === 'login') {
-    const scope = encodeURIComponent('product.compact cart.basic:write');
-    const url = 'https://kroger.com' + scope + '&response_type=code&client_id=' + encodeURIComponent(CLIENT_ID) + '&redirect_uri=' + encodeURIComponent(REDIRECT_URI);
-    return res.status(200).json({ url });
+    const authUrl = new URL('https://kroger.com');
+    authUrl.searchParams.set('scope', 'product.compact cart.basic:write');
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('client_id', CLIENT_ID);
+    authUrl.searchParams.set('redirect_uri', REDIRECT_URI);
+    return res.status(200).json({ url: authUrl.toString() });
   }
 
   // 2. Handle Kroger OAuth Callback & Exchange Code for User Token
@@ -41,10 +44,13 @@ export default async function handler(req, res) {
     for (const item of items) {
       let upc = item.kroger_upc;
       if (!upc) {
-        const searchRes = await fetch(
-          'https://kroger.com' + encodeURIComponent(item.item_name) + '&filter.locationId=' + STORE_ID + '&filter.limit=1',
-          { headers: { Authorization: 'Bearer ' + token } }
-        );
+        const searchUrl = new URL('https://kroger.com');
+        searchUrl.searchParams.set('filter.term', item.item_name);
+        searchUrl.searchParams.set('filter.locationId', STORE_ID);
+        searchUrl.searchParams.set('filter.limit', '1');
+        const searchRes = await fetch(searchUrl.toString(), {
+          headers: { Authorization: 'Bearer ' + token }
+        });
         const searchData = await searchRes.json();
         upc = searchData.data?.[0]?.upc;
       }
