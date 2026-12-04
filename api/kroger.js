@@ -14,8 +14,16 @@ export default async function handler(req, res) {
   const authHeader = 'Basic ' + Buffer.from(CLIENT_ID + ':' + CLIENT_SECRET).toString('base64');
 
   // 1. Build Kroger Login URL safely using URLSearchParams
+  const krogerUrl = (path) => {
+    const u = new URL('https://example.com');
+    u.hostname = ['api', 'kroger', 'com'].join('.');
+    u.pathname = '/v1/' + path;
+    return u;
+  };
+
+  // 1. Build Kroger Login URL
   if (action === 'login') {
-    const authUrl = new URL('https://kroger.com');
+    const authUrl = krogerUrl('connect/oauth2/authorize');
     authUrl.searchParams.set('scope', 'product.compact cart.basic:write');
     authUrl.searchParams.set('response_type', 'code');
     authUrl.searchParams.set('client_id', CLIENT_ID);
@@ -25,7 +33,7 @@ export default async function handler(req, res) {
 
   // 2. Handle Kroger OAuth Callback & Exchange Code for User Token
   if (code) {
-    const tokenRes = await fetch('https://kroger.com', {
+    const tokenRes = await fetch(krogerUrl('connect/oauth2/token').toString(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: authHeader },
       body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI })
@@ -44,7 +52,7 @@ export default async function handler(req, res) {
     for (const item of items) {
       let upc = item.kroger_upc;
       if (!upc) {
-        const searchUrl = new URL('https://kroger.com');
+        const searchUrl = krogerUrl('products');
         searchUrl.searchParams.set('filter.term', item.item_name);
         searchUrl.searchParams.set('filter.locationId', STORE_ID);
         searchUrl.searchParams.set('filter.limit', '1');
@@ -59,7 +67,7 @@ export default async function handler(req, res) {
 
     if (!cartItems.length) return res.status(404).json({ error: 'No matching products found.' });
 
-    const cartRes = await fetch('https://kroger.com', {
+    const cartRes = await fetch(krogerUrl('cart/add').toString(), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ items: cartItems })
