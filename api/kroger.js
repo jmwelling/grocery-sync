@@ -14,13 +14,16 @@ export default async function handler(req, res) {
       `REDIRECT_URI=${REDIRECT_URI ? 'OK' : 'MISSING'}`
     );
   }
-  if (action === 'test') {
+    if (action === 'test') {
+    const scope = encodeURIComponent('product.compact cart.basic:write');
+    const loginUrl = `https://kroger.com{scope}&response_type=code&client_id=${encodeURIComponent(CLIENT_ID)}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
     return res.status(200).json({
       client_id_preview: CLIENT_ID.slice(0, 8) + '...',
-      secret_set: Boolean(CLIENT_SECRET),
-      redirect_uri: REDIRECT_URI
+      redirect_uri: REDIRECT_URI,
+      login_url: loginUrl
     });
   }
+
   const authHeader = 'Basic ' + Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
 
   // 1. Redirect user to Kroger Login
