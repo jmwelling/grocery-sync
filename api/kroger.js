@@ -1,17 +1,27 @@
 export default async function handler(req, res) {
   const { action, code } = req.query;
-  const CLIENT_ID = process.env.KROGER_CLIENT_ID;
-  const CLIENT_SECRET = process.env.KROGER_CLIENT_SECRET;
-  const REDIRECT_URI = process.env.KROGER_REDIRECT_URI;
-  const STORE_ID = process.env.KROGER_STORE_ID || '01400376'; // Default store fallback
+  const CLIENT_ID = (process.env.KROGER_CLIENT_ID || '').trim();
+  const CLIENT_SECRET = (process.env.KROGER_CLIENT_SECRET || '').trim();
+  const REDIRECT_URI = (process.env.KROGER_REDIRECT_URI || '').trim();
+  const STORE_ID = (process.env.KROGER_STORE_ID || '01400376').trim();
+
+  // Safety check: display a clear message if any Vercel variable is missing
+  if (!CLIENT_ID || !CLIENT_SECRET || !REDIRECT_URI) {
+    return res.status(500).send(
+      `Missing Vercel Environment Variables: ` +
+      `CLIENT_ID=${CLIENT_ID ? 'OK' : 'MISSING'}, ` +
+      `CLIENT_SECRET=${CLIENT_SECRET ? 'OK' : 'MISSING'}, ` +
+      `REDIRECT_URI=${REDIRECT_URI ? 'OK' : 'MISSING'}`
+    );
+  }
 
   const authHeader = 'Basic ' + Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
 
   // 1. Redirect user to Kroger Login
   if (action === 'login') {
     const scope = encodeURIComponent('product.compact cart.basic:write');
-    const url = `https://kroger.com{scope}&response_type=code&client_id=${CLIENT_ID}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
-    return res.redirect(url);
+    const url = `https://kroger.com{scope}&response_type=code&client_id=${encodeURIComponent(CLIENT_ID)}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
+    return res.redirect(302, url);
   }
 
   // 2. Handle Kroger OAuth Callback & Exchange Code for User Token
@@ -24,8 +34,7 @@ export default async function handler(req, res) {
     const tokenData = await tokenRes.json();
     if (!tokenData.access_token) return res.status(400).json(tokenData);
 
-    // Send user back to the PWA with their temporary access token in the URL hash
-    return res.redirect(`/#kroger_token=${tokenData.access_token}`);
+    return res.redirect(302, `/#kroger_token=${tokenData.access_token}`);
   }
 
   // 3. Search UPCs and Push Items to Kroger Cart
