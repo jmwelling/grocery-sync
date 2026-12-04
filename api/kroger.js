@@ -16,11 +16,11 @@ export default async function handler(req, res) {
 
   const authHeader = 'Basic ' + Buffer.from(`${CLIENT_ID}:${CLIENT_SECRET}`).toString('base64');
 
-  // 1. Redirect user to Kroger Login
+   // 1. Return Kroger Login URL directly to browser
   if (action === 'login') {
     const scope = encodeURIComponent('product.compact cart.basic:write');
     const url = `https://kroger.com{scope}&response_type=code&client_id=${encodeURIComponent(CLIENT_ID)}&redirect_uri=${encodeURIComponent(REDIRECT_URI)}`;
-    return res.redirect(302, url);
+    return res.status(200).json({ url });
   }
 
   // 2. Handle Kroger OAuth Callback & Exchange Code for User Token
