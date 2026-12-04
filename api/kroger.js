@@ -12,6 +12,38 @@ export default async function handler(req, res) {
   }
 
   const authHeader = 'Basic ' + Buffer.from(CLIENT_ID + ':' + CLIENT_SECRET).toString('base64');
+  // 0. Search Kroger Products (no user login required)
+  if (action === 'search') {
+    const term = (req.query.term || '').trim();
+    if (!term) return res.status(400).json({ error: 'Missing search term' });
+
+    const clientTokenRes = await fetch(krogerUrl('connect/oauth2/token').toString(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: authHeader },
+      body: new URLSearchParams({ grant_type: 'client_credentials', scope: 'product.compact' })
+    });
+    const clientTokenData = await clientTokenRes.json();
+    if (!clientTokenData.access_token) return res.status(400).json(clientTokenData);
+
+    const searchUrl = krogerUrl('products');
+    searchUrl.searchParams.set('filter.term', term);
+    searchUrl.searchParams.set('filter.locationId', STORE_ID);
+    searchUrl.searchParams.set('filter.limit', '6');
+
+    const searchRes = await fetch(searchUrl.toString(), {
+      headers: { Authorization: 'Bearer ' + clientTokenData.access_token }
+    });
+    const searchData = await searchRes.json();
+    const results = (searchData.data || []).map(p => ({
+      upc: p.upc,
+      description: p.description,
+      brand: p.brand,
+      size: p.items?.[0]?.size || '',
+      price: p.items?.[0]?.price?.regular || null,
+      image: p.images?.find(img => img.perspective === 'front')?.sizes?.find(s => s.size === 'thumbnail')?.url || ''
+    }));
+    return res.status(200).json({ results });
+  }
 
   // 1. Build Kroger Login URL safely using URLSearchParams
   const krogerUrl = (path) => {
