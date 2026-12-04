@@ -15,7 +15,7 @@ export default async function handler(req, res) {
 
   // 1. Build Kroger Login URL safely using URLSearchParams
   if (action === 'login') {
-    const authUrl = new URL('https://' + 'https://kroger.com' + '/v1/connect/oauth2/authorize');
+    const authUrl = new URL('https://kroger.com');
     authUrl.searchParams.set('scope', 'product.compact cart.basic:write');
     authUrl.searchParams.set('response_type', 'code');
     authUrl.searchParams.set('client_id', CLIENT_ID);
